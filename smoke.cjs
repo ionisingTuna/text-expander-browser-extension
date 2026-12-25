@@ -108,7 +108,7 @@ async function main() {
     if (process.env.SMOKE_SCREENSHOT) {
       const {data} = await manager.request('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
       await writeFile(process.env.SMOKE_SCREENSHOT, Buffer.from(data, 'base64'));
-      await manager.request('Emulation.setDeviceMetricsOverride', {width: 375, height: 1090, deviceScaleFactor: 1, mobile: false});
+      await manager.request('Emulation.setDeviceMetricsOverride', {width: 375, height: 1160, deviceScaleFactor: 1, mobile: false});
       const mobile = await manager.request('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
       await writeFile(process.env.SMOKE_SCREENSHOT.replace(/\.png$/, '-mobile.png'), Buffer.from(mobile.data, 'base64'));
     }
@@ -119,6 +119,21 @@ async function main() {
     await page.evalJS(`document.querySelector('#area').focus()`);
     await page.type('/follow');
     assert.match(await page.evalJS(`document.querySelector('#area').value`), /^Hi!\nChecking in on \d{4}-\d\d-\d\d\.$/);
+    if (process.env.SMOKE_SCREENSHOT) {
+      await page.request('Emulation.setDeviceMetricsOverride', {width: 900, height: 400, deviceScaleFactor: 1, mobile: false});
+      await page.evalJS(`(() => {
+        const style = document.createElement('style');
+        style.textContent = 'body{background:#f3f5ed;color:#183229;padding:36px 48px;font:18px/1.5 system-ui} header{margin-bottom:22px} h1{font-size:42px;letter-spacing:-.04em;margin:0} textarea{font:20px/1.5 system-ui;width:100%;height:100px;color:#183229;background:white;border:1px solid #a5b8aa;border-radius:12px;padding:15px;box-sizing:border-box} input,iframe,#rich,#synth{display:none}';
+        document.head.append(style);
+        const h = document.createElement('header');
+        const title = document.createElement('h1'); title.textContent = 'Write a follow-up';
+        const label = document.createElement('p'); label.textContent = 'The shortcut /follow just expanded to two lines.';
+        h.append(title,label); document.body.prepend(h);
+      })()`);
+      const {data} = await page.request('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+      await writeFile(process.env.SMOKE_SCREENSHOT.replace(/\.png$/, '-expansion.png'), Buffer.from(data, 'base64'));
+      await page.evalJS(`document.querySelector('header').remove(); document.querySelector('style').remove();`);
+    }
     await page.evalJS(`document.querySelector('#rich').focus()`);
     await page.type('/sig');
     await page.type('M. ');

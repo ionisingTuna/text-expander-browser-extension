@@ -2,8 +2,19 @@
   'use strict';
 
   const core = globalThis.TextExpander;
+  /** @typedef {ReturnType<typeof core.validate>[number]} Snippet */
+  /** @typedef {{next: Snippet[], selection?: string, message: string}} Change */
+  /** @param {string} id */
   const $ = id => document.getElementById(id);
+  /** @param {string} id */
+  function field(id) {
+    const input = $(id);
+    if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) return input;
+    throw new Error(`Missing form control: ${id}`);
+  }
+  /** @type {Snippet[]} */
   let items = [];
+  /** @type {string | null} */
   let current = null;
   let editing = false;
   let loaded = false;
@@ -11,13 +22,14 @@
   const order = new Intl.Collator('en-GB', {sensitivity: 'base'});
   $('version').textContent = `v${chrome.runtime.getManifest().version}`;
 
+  /** @param {string} message */
   function status(message, error = false) {
     $('status').textContent = message;
     $('status').dataset.error = String(error);
   }
 
   function draw() {
-    const query = $('filter').value.trim().toLowerCase();
+    const query = field('filter').value.trim().toLowerCase();
     const groups = new Map();
     const choices = new Set();
     let count = 0;
@@ -71,16 +83,17 @@
 
   function isDirty() {
     const selected = items.find(item => item.shortcut === current);
-    return ['name', 'shortcut', 'group', 'text'].some(key => $(key === 'text' ? 'snippet' : key).value !== (selected?.[key] ?? ''));
+    return ['name', 'shortcut', 'group', 'text'].some(key => field(key === 'text' ? 'snippet' : key).value !== (selected?.[key] ?? ''));
   }
 
+  /** @param {Snippet} [item] */
   function open(item) {
     current = item?.shortcut ?? null;
     $('editor-title').textContent = item ? 'Edit snippet' : 'New snippet';
-    $('name').value = item?.name ?? '';
-    $('shortcut').value = item?.shortcut ?? '';
-    $('group').value = item?.group ?? '';
-    $('snippet').value = item?.text ?? '';
+    field('name').value = item?.name ?? '';
+    field('shortcut').value = item?.shortcut ?? '';
+    field('group').value = item?.group ?? '';
+    field('snippet').value = item?.text ?? '';
     $('new-snippet').hidden = !item;
     $('delete').hidden = !item;
     draw();
@@ -88,6 +101,7 @@
 
   // Serialize writes from multiple options tabs and base each write on the
   // current store. Detect a competing edit instead of clobbering it.
+  /** @param {(stored: Snippet[]) => Change} operation */
   async function edit(operation) {
     if (!loaded || editing) return;
     editing = true;
@@ -111,6 +125,7 @@
     }
   }
 
+  /** @param {Snippet[]} stored */
   function checkCurrent(stored) {
     const initial = items.find(item => item.shortcut === current);
     const live = stored.find(item => item.shortcut === current);
@@ -127,7 +142,7 @@
   });
   $('editor').addEventListener('submit', event => {
     event.preventDefault();
-    const item = {name: $('name').value, shortcut: $('shortcut').value.trim(), group: $('group').value, text: $('snippet').value};
+    const item = {name: field('name').value, shortcut: field('shortcut').value.trim(), group: field('group').value, text: field('snippet').value};
     edit(stored => {
       checkCurrent(stored);
       return {next: [...stored.filter(row => row.shortcut !== current), item], selection: item.shortcut, message: `Saved ${item.shortcut}.`};
@@ -155,8 +170,10 @@
   });
   $('import').addEventListener('click', () => $('file').click());
   $('file').addEventListener('change', async event => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file || (isDirty() && !confirm('Discard unsaved changes and import snippets?'))) return;
     try {
       if (file.size > 12 * 1024 * 1024) throw new Error('Choose a JSON file smaller than 12 MB.');

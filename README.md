@@ -2,6 +2,14 @@
 
 A free, local-first Chrome extension for turning shortcuts such as `/sig` into reusable plain text. No account, network requests, dependencies or build step. An independent implementation inspired by Text Blaze.
 
+## Preview
+
+<img src="screenshot-manager.png" alt="Snippet manager showing a named, grouped sign-off with a cursor marker" width="700">
+
+<img src="screenshot-expansion.png" alt="Chrome test page with a multiline follow-up expanded from /follow" width="700">
+
+[Watch the short promo video](promo.mp4).
+
 ## Install
 
 1. Clone or download this repository as a ZIP, then unzip it.
@@ -22,6 +30,14 @@ Expansion runs inside ordinary HTTP and HTTPS sites and frames, in standard text
 
 Plain text only in v0.1.0. No team sharing, cloud sync, forms or advanced Text Blaze commands, and no Chrome Web Store release.
 
-## Checks
+## Development and checks
 
-Run `node --test core.test.cjs` with Node 22+. Run `node smoke.cjs` with a recent Chrome installed (`CHROME_BIN` can override its path). The smoke test opens a disposable Chrome profile and a local fixture only. Alternatively, create `/sig` in the manager and type it into a standard text area and a basic rich-text editor after reloading the pages.
+The extension runs directly as annotated JavaScript; the development-only TypeScript checker validates every runtime script. No npm packages ship in the extension.
+
+```sh
+npm ci --ignore-scripts
+npm run check
+node smoke.cjs
+```
+
+The last command uses a recent Chrome (`CHROME_BIN` can override its path) and an empty, disposable profile. It checks the manager, expansion and sensitive-field exclusions on a local test page. GitHub Actions runs the type, syntax and unit checks in one job and skips site-only and README-only changes.
