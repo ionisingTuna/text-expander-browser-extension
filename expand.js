@@ -8,6 +8,7 @@
   const eligibleTypes = new Set(['text', 'search', 'url', 'tel']);
   const sensitive = /password|passcode|one-time-code|(?:^|\s)cc-[\w-]+|\botp\b|\bpin\b|\bcvv\b|\bcvc\b|security[ _-]?code|card[ _-]?number/i;
 
+  /** @param {unknown} raw */
   function load(raw) {
     try { snippets = core.index(core.validate(raw ?? [])); }
     catch { snippets = core.index([]); }
@@ -22,10 +23,12 @@
     if (!changed) load(data[core.key]);
   }).catch(() => {});
 
+  /** @param {HTMLElement} element */
   function isSensitive(element) {
     return ['autocomplete', 'name', 'id', 'aria-label'].some(key => sensitive.test(element.getAttribute(key) ?? ''));
   }
 
+  /** @param {Document} doc @param {string} text */
   function insert(doc, text) {
     inserting = true;
     try { return doc.execCommand('insertText', false, text); }
@@ -33,6 +36,7 @@
     finally { inserting = false; }
   }
 
+  /** @param {HTMLInputElement | HTMLTextAreaElement} field */
   function expandControl(field) {
     if ((field instanceof HTMLInputElement && !eligibleTypes.has(field.type)) ||
       field.readOnly || field.disabled || isSensitive(field)) return;
@@ -54,15 +58,16 @@
     }
   }
 
+  /** @param {HTMLElement} editor */
   function expandEditable(editor) {
     if (!editor.isContentEditable || isSensitive(editor)) return;
     const doc = editor.ownerDocument;
     const root = editor.getRootNode();
-    const selection = root.getSelection?.() ?? doc.getSelection();
+    const selection = (root instanceof ShadowRoot ? /** @type {ShadowRoot & { getSelection?: () => Selection }} */ (root).getSelection?.() : null) ?? doc.getSelection();
     if (!selection?.isCollapsed || selection.rangeCount !== 1) return;
     const point = selection.getRangeAt(0);
     const node = point.startContainer;
-    if (node.nodeType !== Node.TEXT_NODE || !editor.contains(node) ||
+    if (!(node instanceof Text) || !editor.contains(node) ||
       node.parentElement.closest('[contenteditable="false"]')) return;
     const end = point.startOffset;
     const hit = core.findMatch(node.data.slice(Math.max(0, end - 33), end), snippets);
@@ -97,7 +102,7 @@
   }
 
   document.addEventListener('input', event => {
-    if (!event.isTrusted || inserting || event.isComposing || event.inputType !== 'insertText' ||
+    if (!(event instanceof InputEvent) || !event.isTrusted || inserting || event.isComposing || event.inputType !== 'insertText' ||
       !event.data || !snippets.size) return;
     const element = event.composedPath()[0];
     if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) expandControl(element);
